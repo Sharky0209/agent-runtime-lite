@@ -175,7 +175,7 @@ try{
   assert.deepEqual(beforeFlow.jobs.map(job=>job.action),['create','create']);
   assert.equal(fs.existsSync(path.join(flowRoot,'.arl')),false);
   const flowed=JSON.parse(cli(bin,['flow','--root',flowRoot,'--flow-file',manifestFile,
-    '--wait-ms','12000','--poll-ms','80']));
+    '--wait-ms','12000','--poll-ms','80','--require-completed']));
   assert.equal(flowed.taskState,'completed');
   assert.equal(flowed.autoCompleted.length,2);
   assert.equal(JSON.parse(fs.readFileSync(path.join(flowRoot,'two.json'),'utf8')).total,5);

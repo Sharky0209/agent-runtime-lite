@@ -107,6 +107,8 @@ Readback: arl verify-file --root ./demo --job JOB_ID
 
 One-step: arl flow --root ./demo --flow-file ./workflow.json
           Reuse named jobs on repeat invocation; drives local checks.
+          Add --require-completed to flow, drive or advance for automation:
+          exit 0 = task completed, 2 = incomplete, 1 = command error.
 Preflight: arl flow-check --root ./demo --flow-file ./workflow.json
           Validate every step and existing job contract without writing state or launching jobs.
 Driver:   arl drive --root ./demo --task TASK_ID --wait-ms 10000
@@ -127,7 +129,12 @@ try {
     console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
   } else {
     if (!routes[command]) throw Error('UNKNOWN_COMMAND: ' + String(command) + '\n' + usage);
-    console.log(JSON.stringify(await routes[command](), null, 2));
+    const strict = parsed['require-completed'] !== undefined;
+    if (strict && (parsed['require-completed'] !== true ||
+      !['flow','drive','advance'].includes(command))) throw Error('REQUIRE_COMPLETED_INVALID');
+    const result = await routes[command]();
+    console.log(JSON.stringify(result, null, 2));
+    if (strict && result.taskState !== 'completed') process.exitCode = 2;
   }
 } catch (error) {
   console.error(JSON.stringify({error: error.message}));

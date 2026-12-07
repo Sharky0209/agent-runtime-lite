@@ -4,6 +4,8 @@ This changelog records meaningful user-facing project updates, not synthetic act
 
 ## [Unreleased]
 
+- Add opt-in `--require-completed` to `flow`, `drive` and `advance`: exit 0 only for a completed task, exit 2 for an incomplete task with its JSON result preserved, and exit 1 for command errors. Existing callers retain their default exit semantics; verify the new option from both source and an installed package.
+
 - Add a runnable HTTP report-delivery adapter: reserve the external operation, PUT a JSON report, independently GET the stored document, confirm only an exact readback, and validate a fresh local receipt. Include a real loopback HTTP integration test and a negative readback-mismatch test, with a documented live-receiver contract. Source-only; no remote production service or new release is claimed.
 
 - Extend runtime-owned `fileCheck` to verify regular non-JSON artifacts with `minBytes` (exclusive with `jsonFields`), compatible with optional `fresh` checks. Report observed bytes and surface undersized outputs as review blockers rather than failed drivers. Preserve JSON checks and completion gates.

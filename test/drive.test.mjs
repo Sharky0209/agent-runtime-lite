@@ -203,6 +203,41 @@ test('manifest rejects forward references before creating a task',()=>{
   } finally {f.cleanup();}
 });
 
+test('strict CLI exit codes distinguish completed, pending review and failed jobs',()=>{
+  const f=make();
+  try {
+    const invoke=(...args)=>spawnSync(process.execPath,[cli,args[0],'--root',f.root,...args.slice(1)],
+      {encoding:'utf8',windowsHide:true,timeout:20000});
+    const manifestPath=path.join(f.root,'strict-flow.json');
+    fs.writeFileSync(manifestPath,JSON.stringify({key:'strict',title:'Strict completion',jobs:[
+      {key:'review',command:cmd(report('strict.json',{ok:true})),
+        fileCheck:file('strict.json',{ok:true}),gates:['review']}
+    ]}));
+    const args=['flow','--flow-file',manifestPath,'--wait-ms','12000','--poll-ms','70'];
+    const pending=invoke(...args,'--require-completed');
+    assert.equal(pending.status,2,pending.stderr);
+    const state=JSON.parse(pending.stdout);
+    assert.equal(state.taskState,'validating');
+    assert.equal(state.needsReview[0].reason,'CALLER_EVIDENCE_REQUIRED');
+    assert.equal(invoke(...args).status,0);
+    const jobId=state.jobs[0].jobId;
+    f.rt.verifyFile({jobId});
+    f.rt.passGate({jobId,name:'review',evidence:'Report checked'});
+    f.rt.complete({jobId});
+    const done=invoke('drive','--task',state.taskId,'--require-completed');
+    assert.equal(done.status,0,done.stderr);
+    assert.equal(JSON.parse(done.stdout).taskState,'completed');
+    assert.equal(invoke('advance','--task',state.taskId,'--require-completed').status,0);
+    const failedId=f.rt.accept({key:'strict-fail',title:'Failed command'}).task.id;
+    f.rt.submit({taskId:failedId,key:'fail',command:cmd('process.exit(9)')});
+    const failed=invoke('drive','--task',failedId,'--wait-ms','12000','--require-completed');
+    assert.equal(failed.status,2,failed.stderr);
+    assert.equal(JSON.parse(failed.stdout).failed.length,1);
+    assert.equal(invoke('advance','--task',failedId,'--require-completed').status,2);
+    assert.equal(invoke('drive','--task','missing','--require-completed').status,1);
+  } finally {f.cleanup();}
+});
+
 test('flow-check previews new and existing jobs without creating state or launching children',()=>{
   const f=make();
   try {
